@@ -11,13 +11,12 @@ namespace SmokeKit;
 /// early-return or an empty loop exits 0 having verified nothing — permanently green,
 /// permanently useless.
 ///
-/// NEW HARNESSES MUST USE THIS (enforced by HarnessDisciplineCheck): call
-/// <see cref="Check"/> for every assertion and end _Initialize with
-/// <see cref="Finish"/>. Finish refuses to report success when ZERO checks ran —
-/// the vacuous-green shape fails loudly instead of shipping.
+/// NEW HARNESSES MUST USE THIS: call <see cref="Check"/> for every assertion and end
+/// _Initialize with <see cref="Finish"/>. Finish refuses to report success when ZERO
+/// checks ran — the vacuous-green shape fails loudly instead of shipping.
 ///
-/// Legacy harnesses are grandfathered (see HarnessDisciplineCheck's allowlist);
-/// migrate opportunistically when you touch one.
+/// Legacy harnesses predating this rule are grandfathered; migrate them opportunistically
+/// when you touch one.
 /// </summary>
 public static class Smoke
 {
@@ -29,12 +28,12 @@ public static class Smoke
         Checks++;
         if (cond)
         {
-            GD.Print($"  PASS: {label}");
+            Log.Debug("Smoke", $"PASS: {label}");
         }
         else
         {
             Fails++;
-            GD.PrintErr($"  FAIL: {label}");
+            Log.Error("Smoke", $"FAIL: {label}");
         }
     }
 
@@ -57,13 +56,13 @@ public static class Smoke
     {
         if (Checks == 0)
         {
-            GD.PrintErr($"[SMOKE-SUMMARY] {harnessName}: VACUOUS — 0 checks executed. " +
+            Log.Error("SMOKE-SUMMARY", $"{harnessName}: VACUOUS — 0 checks executed. " +
                         "A green run that verified nothing is a failure (P2-1 guard). " +
                         "If your checks live behind a loop/early-return, the setup they need is broken.");
             return 1;
         }
 
-        GD.Print($"[SMOKE-SUMMARY] {harnessName}: checks={Checks} fails={Fails}");
+        Log.Info("SMOKE-SUMMARY", $"{harnessName}: checks={Checks} fails={Fails}");
         return Fails == 0 ? 0 : 1;
     }
 

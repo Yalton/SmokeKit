@@ -41,8 +41,10 @@ public abstract class SmokeHarness
 
     // Multiplayer plumbing proxies — harnesses install offline/dummy MultiplayerApi instances.
     // BatchSmokeHost restores the boot-time api after each harness so an install can't leak.
+#nullable enable
     public MultiplayerApi GetMultiplayer(NodePath? forPath = null) => Tree.GetMultiplayer(forPath);
     public void SetMultiplayer(MultiplayerApi? multiplayer, NodePath? rootPath = null) => Tree.SetMultiplayer(multiplayer, rootPath);
+#nullable restore
 
     public Godot.Collections.Array<Node> GetNodesInGroup(StringName group) => Tree.GetNodesInGroup(group);
 

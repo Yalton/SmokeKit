@@ -9,20 +9,20 @@ namespace SmokeKit;
 /// MainLoop that runs a bucket of <see cref="SmokeHarness"/>es inside ONE Godot boot
 /// (CI speed rework 2026-07-25 — see SmokeHarness.cs for why).
 ///
-/// Invocation (tools/run-smoke does this; `--` separates engine args from ours):
-///   godot --headless --path . -s res://Scripts/Test/Support/BatchSmokeHost.cs -- Name1 Name2 …
+/// Invocation (a smoke-test runner script does this; `--` separates engine args from ours):
+///   godot --headless --path . -s res://addons/SmokeKit/BatchSmokeHost.cs -- Name1 Name2 …
 ///
 /// Per-harness results go to stdout as machine-parseable markers:
 ///   [BATCH-RESULT] &lt;HarnessName&gt; rc=&lt;code&gt;
-/// run-smoke treats a name with no marker (bucket killed / engine crash) as unfinished and
-/// re-runs it isolated. Process exit code: 0 = every harness rc=0, 1 = any non-zero, 2 = usage.
+/// The caller should treat a name with no marker (bucket killed / engine crash) as unfinished
+/// and re-run it isolated. Process exit code: 0 = every harness rc=0, 1 = any non-zero, 2 = usage.
 ///
 /// Isolation notes:
 ///   - Smoke.Reset() between harnesses — the shared Check/Fails counters are process-global and
 ///     would otherwise bleed a FAIL (and the vacuous-green guard) across the whole bucket.
 ///   - Nodes a harness leaves under Root are removed after it finishes; Paused/TimeScale reset.
 ///     Static/autoload state a harness mutates is NOT rolled back — that is the accepted cost of
-///     sharing a boot, and why run-smoke re-runs any batch failure isolated before reporting it.
+///     sharing a boot, so a caller should re-run any batch failure isolated before reporting it.
 ///   - The .NET finalizer queue is drained between harnesses (see CleanupAfterHarness): a harness's
 ///     orphaned Resources must not be finalized on the finalizer thread while a LATER harness drives
 ///     the engine, or the whole bucket dies with signal 4 (#362).
@@ -33,20 +33,24 @@ public partial class BatchSmokeHost : SceneTree
 {
     private readonly Queue<Type> _pending = new();
     private readonly List<Node> _rootBaseline = new();
+#nullable enable
     private SmokeHarness? _active;
+#nullable restore
     private string _activeName = "";
     private double _activeElapsed;
     private double _watchdogSeconds = 180;
     private int _fails;
     private bool _abort;
+#nullable enable
     private MultiplayerApi? _bootMultiplayer;
+#nullable restore
 
     public override void _Initialize()
     {
         var requested = OS.GetCmdlineUserArgs();
         if (requested.Length == 0)
         {
-            GD.PrintErr("[BATCH] usage: godot --headless -s BatchSmokeHost.cs -- <HarnessName>…");
+            Log.Error("BATCH", "usage: godot --headless -s BatchSmokeHost.cs -- <HarnessName>…");
             _abort = true; // Quit here would be overridden by the frame loop starting anyway.
             return;
         }
@@ -76,8 +80,8 @@ public partial class BatchSmokeHost : SceneTree
             }
             else
             {
-                // rc marker so run-smoke sees a definitive failure, not a silent absence.
-                GD.PrintErr($"[BATCH] unknown harness: {name} (not a SmokeHarness subclass)");
+                // rc marker so the caller sees a definitive failure, not a silent absence.
+                Log.Error("BATCH", $"unknown harness: {name} (not a SmokeHarness subclass)");
                 Report(name, 2);
             }
         }
@@ -105,7 +109,7 @@ public partial class BatchSmokeHost : SceneTree
             }
             catch (Exception e)
             {
-                GD.PrintErr($"[BATCH] {_activeName} _Process threw: {e}");
+                Log.Error("BATCH", $"{_activeName} _Process threw: {e}");
                 FinishActive(1);
             }
 
@@ -115,7 +119,7 @@ public partial class BatchSmokeHost : SceneTree
                 else if (done) FinishActive(0);
                 else if (_watchdogSeconds > 0 && _activeElapsed > _watchdogSeconds)
                 {
-                    GD.PrintErr($"[BATCH] {_activeName} HUNG — no Quit() within {_watchdogSeconds}s (rc=124). " +
+                    Log.Error("BATCH", $"{_activeName} HUNG — no Quit() within {_watchdogSeconds}s (rc=124). " +
                                 "Usual cause: _Initialize threw before reaching Quit(), or a settle stage never advanced.");
                     FinishActive(124);
                 }
@@ -142,7 +146,7 @@ public partial class BatchSmokeHost : SceneTree
         }
         catch (Exception e)
         {
-            GD.PrintErr($"[BATCH] {_activeName} _PhysicsProcess threw: {e}");
+            Log.Error("BATCH", $"{_activeName} _PhysicsProcess threw: {e}");
             FinishActive(1);
             return false;
         }
@@ -170,20 +174,20 @@ public partial class BatchSmokeHost : SceneTree
             }
             catch (Exception e)
             {
-                GD.PrintErr($"[BATCH] {name} constructor threw: {e}");
+                Log.Error("BATCH", $"{name} constructor threw: {e}");
                 Report(name, 1);
                 continue;
             }
             harness.Bind(this);
 
-            GD.Print($"[BATCH-BEGIN] {name}");
+            Log.Info("BATCH-BEGIN", name);
             try
             {
                 harness._Initialize();
             }
             catch (Exception e)
             {
-                GD.PrintErr($"[BATCH] {name} _Initialize threw: {e}");
+                Log.Error("BATCH", $"{name} _Initialize threw: {e}");
                 Report(name, harness.ExitCode ?? 1);
                 CleanupAfterHarness();
                 continue;
@@ -214,7 +218,7 @@ public partial class BatchSmokeHost : SceneTree
     private void Report(string name, int rc)
     {
         if (rc != 0) _fails++;
-        GD.Print($"[BATCH-RESULT] {name} rc={rc}");
+        Log.Info("BATCH-RESULT", $"{name} rc={rc}");
     }
 
     /// <summary>
@@ -236,8 +240,8 @@ public partial class BatchSmokeHost : SceneTree
         // death to release the socket; in a batch the ENetMultiplayerPeer would otherwise hold
         // its port for the rest of THIS process's life, and with SMOKE_JOBS>1 a harness in a
         // CONCURRENT bucket binding the same port then fails "Couldn't create an ENet host."
-        // (run 301: BuryFragmentHarness's lingering 47825 broke RpcPartialConfigHarness — and
-        // the isolated re-run too, because the socket was still alive in the sibling process).
+        // (observed in production: one harness's lingering bound port broke a sibling harness —
+        // and the isolated re-run too, because the socket was still alive in the sibling process).
         var mp = GetMultiplayer();
         if (mp.MultiplayerPeer is { } peer && peer is not OfflineMultiplayerPeer)
         {
@@ -283,7 +287,7 @@ public partial class BatchSmokeHost : SceneTree
         // Cost is a full Gen-2 collection per harness: measured at ~15-100ms per harness over a
         // 6-harness bucket (4.4-5.9s off vs 4.6-6.5s on, interleaved), i.e. a few seconds spread
         // across the whole suite's parallel buckets. Cheap against a bucket that dies outright.
-        // A finalizer that blocked forever would hang here, but run-smoke's per-bucket external
+        // A finalizer that blocked forever would hang here, but the caller's per-bucket external
         // timeout already bounds that.
         GC.Collect();
         GC.WaitForPendingFinalizers();
