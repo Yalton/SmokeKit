@@ -15,6 +15,24 @@ ONE Godot boot instead of one cold boot per harness. Dependency-free
 | `BatchSmokeHost.cs` | `SceneTree` main loop, invoked with `-s`, that discovers harnesses by name via reflection and runs them in one boot. |
 | `Log.cs` | Internal `GD.Print` logging shim. |
 
+## Install
+
+The repository is private, so whoever installs it needs access to
+`repo.billbert.co`.
+
+As a submodule, if you want `git pull` to bring updates:
+
+```bash
+git submodule add git@repo.billbert.co:yalt/SmokeKit.git addons/SmokeKit
+```
+
+Or copy the folder into `res://addons/SmokeKit/`. There is no build step and no
+dependencies, so a plain copy works exactly as well and is easier to edit in
+place — which the porting caveats below assume you may want to.
+
+If you already committed the folder inline, `git rm -r --cached addons/SmokeKit`
+first; `git submodule add` refuses a path that is already in the index.
+
 ## Setup
 
 1. Copy/clone this folder to `res://addons/SmokeKit/`.
