@@ -46,7 +46,8 @@ public static class Smoke
         harness.Quit(Verdict(harnessName));
     }
 
-    /// <summary>SceneTree overload for the harnesses that keep their own MainLoop (ComboSimHarness).</summary>
+    /// <summary>SceneTree overload, for a harness that keeps its own MainLoop rather than
+    /// running under the batch host.</summary>
     public static void Finish(SceneTree tree, string harnessName)
     {
         tree.Quit(Verdict(harnessName));

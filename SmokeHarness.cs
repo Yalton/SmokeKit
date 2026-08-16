@@ -17,9 +17,10 @@ namespace SmokeKit;
 ///     so scene-instancing harnesses behave exactly as before: children added under Root get
 ///     _Ready and real _Process ticks. The host removes any nodes a harness leaves behind.
 ///
-/// Discovery: tools/run-smoke finds harnesses by grepping `: SmokeHarness`. A harness that must
-/// keep its own MainLoop (ComboSimHarness — tools/run-combos runs it standalone via `-s`) stays
-/// `: SceneTree` and is excluded from the batch path.
+/// Discovery: a runner finds harnesses by grepping for `: SmokeHarness`, so deriving from this
+/// class is what enrols a harness in the batch. A harness that must keep its own MainLoop —
+/// one driving a simulation at its own rate, say — stays `: SceneTree` instead and is
+/// excluded from the batch path; run those standalone with Godot's `-s`.
 /// </summary>
 public abstract class SmokeHarness
 {
