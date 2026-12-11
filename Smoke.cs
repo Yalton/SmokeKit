@@ -20,6 +20,9 @@ namespace SmokeKit;
 /// </summary>
 public static class Smoke
 {
+    // The first use of any kit type prints the liveness marker.
+    static Smoke() => KitLive.Announce();
+
     public static int Checks { get; private set; }
     public static int Fails { get; private set; }
 

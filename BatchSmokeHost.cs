@@ -47,6 +47,7 @@ public partial class BatchSmokeHost : SceneTree
 
     public override void _Initialize()
     {
+        KitLive.Announce();
         var requested = OS.GetCmdlineUserArgs();
         if (requested.Length == 0)
         {

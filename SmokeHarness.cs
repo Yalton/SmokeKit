@@ -24,6 +24,9 @@ namespace SmokeKit;
 /// </summary>
 public abstract class SmokeHarness
 {
+    /// <summary>Creates one. The first kit object in a process prints the liveness marker.</summary>
+    protected SmokeHarness() => KitLive.Announce();
+
     /// <summary>The live SceneTree (the batch host). Pass this to helpers that need a tree.</summary>
     public SceneTree Tree { get; private set; } = null!;
 

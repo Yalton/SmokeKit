@@ -1,0 +1,20 @@
+name: SmokeKit
+ecosystem: godot-csharp
+version: 0.1.0
+summary: "Headless smoke-test harnesses run in one Godot boot, with per-harness exit codes."
+replaces:
+  - "headless smoke tests for a Godot project"
+  - "running several test harnesses in one engine boot"
+  - "CI exit codes from Godot test runs"
+  - "simple pass/fail assertions in game test scenes"
+install: "git submodule add git@repo.billbert.co:artifactory/SmokeKit.git addons/SmokeKit"
+setup: []
+entry:
+  - "SmokeHarness"
+  - "Smoke.Check"
+  - "Smoke.Finish"
+  - "BatchSmokeHost"
+liveness: "[SmokeKit] live"
+docs: README.md
+example: README.md#wiring
+test: "godot --headless --path ../SmokeKit.demo -- --smoke"
